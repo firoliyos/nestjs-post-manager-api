@@ -3,6 +3,7 @@ import { PostsService } from './posts.service';
 import type { Post as PostInterface } from './interfaces/post.interface';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
+import { PostExistsPipe } from './pipes/post-exists.pipe';
 
 @Controller('posts')
 export class PostsController {
@@ -22,7 +23,7 @@ export class PostsController {
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number): PostInterface {
+  findOneId(@Param('id', ParseIntPipe,PostExistsPipe) id: number): PostInterface {
     return this.postsService.findOneId(id);
   }
 
@@ -41,7 +42,7 @@ export class PostsController {
 
   @Put(':id')
   update(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIntPipe, PostExistsPipe) id: number,
     @Body() updatePostData: UpdatePostDto,
   ): PostInterface {
     return this.postsService.update(id, updatePostData
@@ -50,7 +51,7 @@ export class PostsController {
 
 @Delete(':id')
 @HttpCode(HttpStatus.NO_CONTENT)
-remove(@Param('id', ParseIntPipe) id : number) : void{
+remove(@Param('id', ParseIntPipe, PostExistsPipe) id : number) : void{
     this.postsService.remove(id)
 }
 }
