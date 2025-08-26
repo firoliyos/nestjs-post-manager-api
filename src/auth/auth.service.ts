@@ -79,7 +79,7 @@ export class AuthService {
        
     }
 
-    async refreshTokens(refreshToken: string) {
+    async refreshToken(refreshToken: string) {
         try {
             const payload = this.jwtService.verify(refreshToken, { secret: 'refresh_secret' });
 
