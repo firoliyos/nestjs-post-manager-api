@@ -1,9 +1,11 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { LoginDto } from './dto/login.dto';
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User, UserRole } from './entities/user.entity';
 import { Repository } from 'typeorm';
 import { RegisterDto } from './dto/register.dto';
 import * as bcrypt from 'bcrypt';
+import { JwtService } from '@nestjs/jwt';
 
 
 @Injectable()
@@ -12,6 +14,7 @@ export class AuthService {
     constructor(
         @InjectRepository(User)
         private usersRepository: Repository<User>,
+        private jwtService: JwtService,
     ){}
 
     async register(registerDto : RegisterDto){
@@ -60,8 +63,73 @@ export class AuthService {
         }
     }
 
+    async login(loginDto: LoginDto){
+        const user = await this.usersRepository.findOne({ where: { email: loginDto.email } });
+        if (!user || !(await this.verifyPassword(loginDto.password, user.password))) {
+            throw new UnauthorizedException('Invalid credentials or account does not exist'
+            );
+        }
+
+      const tokens = this.generateTokens(user)
+      const { password, ...result } = user;
+      return {
+        user: result,
+        ...tokens
+      }
+       
+    }
+
+    async refreshTokens(refreshToken: string) {
+        try {
+            const payload = this.jwtService.verify(refreshToken, { secret: 'refresh_secret' });
+
+            const user = await this.usersRepository.findOne({ where: { id: payload.sub } });
+
+            if (!user) {
+                throw new UnauthorizedException('Invalid token');
+            }   
+            
+            const accessToken = this.generateAccessToken(user);
+            return { accessToken }
+    } catch (e) {
+            throw new UnauthorizedException('Invalid token');   }
+
+    }
+
     private async hashPassword(password: string): Promise<string> {
         const saltRounds = 10;
         return await bcrypt.hash(password, saltRounds);
+    }
+    private async verifyPassword(plainTextPassword: string, hashedPassword: string): Promise<boolean> {
+        return await bcrypt.compare(plainTextPassword, hashedPassword);
+    }
+
+    private generateTokens(user: User) {
+        return {
+            accessToken: this.generateAccessToken(user),
+            refreshToken: this.generateRefreshToken(user)
+        };
+    }
+
+    private generateAccessToken(user: User): string {
+        const payload = {
+             email: user.email,
+             sub: user.id, 
+             role: user.role 
+            };
+        return this.jwtService.sign(payload, { secret:  'jwt_secret',
+            expiresIn: '15m',
+         }); 
+
+    }
+
+    private generateRefreshToken(user: User): string {
+        const payload = { 
+            sub: user.id 
+        };
+        
+        return this.jwtService.sign(payload, { secret:  'refresh_secret',
+            expiresIn: '7d',
+         }); 
     }
 }
