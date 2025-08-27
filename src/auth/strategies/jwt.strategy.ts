@@ -1,4 +1,3 @@
-import { JwtService } from '@nestjs/jwt';
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
 import { ExtractJwt, Strategy } from "passport-jwt";
@@ -18,11 +17,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     async validate(payload: any) {
         try {
-            const user = await this.authService.getUserById(payload.sub);
+            const user = this.authService.getUserById(payload.sub);
             
             return {
                 ...user,
-                role : payload.role
+                role : payload.role,
             }
                
          }catch (error) {
